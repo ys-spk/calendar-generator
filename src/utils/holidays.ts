@@ -1,4 +1,5 @@
 import Holidays from 'date-holidays-parser';
+import { EquinoxCalendarPlugin } from 'date-holidays-parser/plugins/EquinoxCalendarPlugin';
 import holidaysData from '../data/holidays-jp.json';
 import { LRUCache } from './lruCache';
 import { MIN_SUPPORTED_YEAR } from './yearValidation';
@@ -7,7 +8,9 @@ export type HolidayMap = Record<string, string>;
 const HOLIDAY_CACHE = new LRUCache<number, HolidayMap>(48);
 // ローカルタイム基準で構築する（UTC解釈の文字列パースだと施行日当日がタイムゾーン次第で除外される）
 const HOLIDAY_LAW_START_DATE = new Date(1948, 6, 20);
-const HOLIDAYS_CALCULATOR = new Holidays(holidaysData, 'JP');
+const HOLIDAYS_CALCULATOR = new Holidays(holidaysData, 'JP', {
+  plugins: [EquinoxCalendarPlugin],
+});
 
 /** 日付を `YYYY-M-D` 形式に整形する */
 export function formatDateKey(dt: Date): string {

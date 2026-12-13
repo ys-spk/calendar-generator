@@ -1,7 +1,13 @@
-import Holidays from 'date-holidays-parser';
+import Holidays, { type Holiday } from 'date-holidays-parser';
 import { describe, it, expect, vi } from 'vitest';
 import { formatDateKey, loadHolidays } from './holidays';
 import { MIN_SUPPORTED_YEAR } from './yearValidation';
+
+function publicHoliday(date: string, name: NonNullable<Holiday['name']>): Holiday {
+  const start = new Date(date);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { date, name, type: 'public', start, end };
+}
 
 describe('holidays', () => {
   describe('formatDateKey', () => {
@@ -59,8 +65,9 @@ describe('holidays', () => {
     });
 
     it('getHolidaysがfalsyを返した場合でも空のマップを返す', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
-      const spy = vi.spyOn(Holidays.prototype, 'getHolidays').mockReturnValueOnce(null as any);
+      const spy = vi
+        .spyOn(Holidays.prototype, 'getHolidays')
+        .mockReturnValueOnce(null as unknown as Holiday[]);
 
       // キャッシュされていない年を使用する
       const holidays = loadHolidays(1960);
@@ -70,9 +77,7 @@ describe('holidays', () => {
     });
 
     it('祝日名がオブジェクト（ja キー）の場合でも解決できる', () => {
-      const data = [
-        { date: '2007-01-01T00:00:00.000+09:00', name: { ja: '元日' }, type: 'public' },
-      ];
+      const data = [publicHoliday('2007-01-01T00:00:00.000+09:00', { ja: '元日' })];
 
       const spy = vi.spyOn(Holidays.prototype, 'getHolidays').mockReturnValueOnce(data);
       const holidays = loadHolidays(2007);
@@ -81,9 +86,7 @@ describe('holidays', () => {
     });
 
     it('祝日名がオブジェクト（jp キー）の場合でも解決できる', () => {
-      const data = [
-        { date: '2001-01-01T00:00:00.000+09:00', name: { jp: '元日' }, type: 'public' },
-      ];
+      const data = [publicHoliday('2001-01-01T00:00:00.000+09:00', { jp: '元日' })];
 
       const spy = vi.spyOn(Holidays.prototype, 'getHolidays').mockReturnValueOnce(data);
       const holidays = loadHolidays(2001);
@@ -92,9 +95,7 @@ describe('holidays', () => {
     });
 
     it('祝日名がオブジェクト（en キー）の場合でも解決できる', () => {
-      const data = [
-        { date: '2002-01-01T00:00:00.000+09:00', name: { en: "New Year's Day" }, type: 'public' },
-      ];
+      const data = [publicHoliday('2002-01-01T00:00:00.000+09:00', { en: "New Year's Day" })];
 
       const spy = vi.spyOn(Holidays.prototype, 'getHolidays').mockReturnValueOnce(data);
       const holidays = loadHolidays(2002);
@@ -103,9 +104,7 @@ describe('holidays', () => {
     });
 
     it('祝日名がオブジェクト（任意キー）の場合はフォールバックで解決できる', () => {
-      const data = [
-        { date: '2003-01-01T00:00:00.000+09:00', name: { zh: '元旦' }, type: 'public' },
-      ];
+      const data = [publicHoliday('2003-01-01T00:00:00.000+09:00', { zh: '元旦' })];
 
       const spy = vi.spyOn(Holidays.prototype, 'getHolidays').mockReturnValueOnce(data);
       const holidays = loadHolidays(2003);
@@ -114,25 +113,29 @@ describe('holidays', () => {
     });
 
     it('祝日名がオブジェクトで文字列値がない場合はスキップされる', () => {
-      const data = [{ date: '2004-01-01T00:00:00.000+09:00', name: { num: 123 }, type: 'public' }];
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
-      const spy = vi.spyOn(Holidays.prototype, 'getHolidays').mockReturnValueOnce(data as any);
+      const data = [
+        { ...publicHoliday('2004-01-01T00:00:00.000+09:00', '元日'), name: { num: 123 } },
+      ];
+      const spy = vi
+        .spyOn(Holidays.prototype, 'getHolidays')
+        .mockReturnValueOnce(data as unknown as Holiday[]);
       const holidays = loadHolidays(2004);
       spy.mockRestore();
       expect(holidays['2004-1-1']).toBeUndefined();
     });
 
     it('祝日名が null の場合はスキップされる', () => {
-      const data = [{ date: '2005-01-01T00:00:00.000+09:00', name: null, type: 'public' }];
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
-      const spy = vi.spyOn(Holidays.prototype, 'getHolidays').mockReturnValueOnce(data as any);
+      const data = [{ ...publicHoliday('2005-01-01T00:00:00.000+09:00', '元日'), name: null }];
+      const spy = vi
+        .spyOn(Holidays.prototype, 'getHolidays')
+        .mockReturnValueOnce(data as unknown as Holiday[]);
       const holidays = loadHolidays(2005);
       spy.mockRestore();
       expect(holidays['2005-1-1']).toBeUndefined();
     });
 
     it('日付文字列が不正な形式の場合はスキップされる', () => {
-      const data = [{ date: 'invalid-date-string', name: '元日', type: 'public' }];
+      const data = [publicHoliday('invalid-date-string', '元日')];
 
       const spy = vi.spyOn(Holidays.prototype, 'getHolidays').mockReturnValueOnce(data);
       const holidays = loadHolidays(2006);
@@ -141,7 +144,7 @@ describe('holidays', () => {
     });
 
     it('日付の月が範囲外の場合はスキップされる', () => {
-      const data = [{ date: '2008-13-01T00:00:00.000+09:00', name: '元日', type: 'public' }];
+      const data = [publicHoliday('2008-13-01T00:00:00.000+09:00', '元日')];
 
       const spy = vi.spyOn(Holidays.prototype, 'getHolidays').mockReturnValueOnce(data);
       const holidays = loadHolidays(2008);
