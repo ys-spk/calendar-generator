@@ -21,7 +21,7 @@ export function useYearTaggedState<T>(currentYear: number) {
     setLatest(null);
   }, []);
 
-  const current = latest !== null && latest.year === currentYear ? latest.value : null;
+  const current = latest?.year === currentYear ? latest.value : null;
 
   return { current, latest, set, clear };
 }
