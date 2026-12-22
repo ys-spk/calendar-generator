@@ -1,0 +1,59 @@
+name: Dependabot auto-merge
+on:
+  workflow_run:
+    workflows: ['Node.js CI']
+    types: [completed]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  dependabot:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    steps:
+      # Use GitHub metadata only. This workflow has access to the GitHub App private key.
+      - name: Find the Dependabot PR for the tested commit
+        id: pr
+        shell: bash
+        run: |
+          pr_number="$(
+            gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=open -f base=main -f "head=$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH" |
+              jq -r --arg repo "$GITHUB_REPOSITORY" --arg sha "$HEAD_SHA" '
+                .[]
+                | select(
+                    .user.login == "dependabot[bot]" and
+                    .draft == false and
+                    .head.repo.full_name == $repo and
+                    .head.sha == $sha
+                  )
+                | .number
+              '
+          )"
+          printf 'number=%s\n' "$pr_number" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      - name: Create GitHub App token
+        id: app-token
+        if: steps.pr.outputs.number != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.DEPENDABOT_AUTO_MERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPENDABOT_AUTO_MERGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+      - name: Enable auto-merge for Dependabot PRs
+        if: steps.pr.outputs.number != ''
+        run: gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --rebase --match-head-commit "$HEAD_SHA"
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
