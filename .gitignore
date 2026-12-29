@@ -15,3 +15,6 @@
 !/scripts/**
 !/src/**
 !/tsconfig.json
+
+# Generated Typst font subsets
+/src/assets/fonts/typst/*.ttf

@@ -1,17 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { NodeCompiler } from '@myriaddreamin/typst-ts-node-compiler';
 import { buildCalendarYearGrid, buildTypstPageSources, buildTypstSource } from './document';
-
-// アプリ本体と同じ TTF を Node テストでも使い、PDF 埋め込み条件を揃える。
-function loadFontBlobs(): Buffer[] {
-  return [
-    readFileSync(new URL('../../assets/fonts/MPLUS2-Regular.ttf', import.meta.url)),
-    readFileSync(new URL('../../assets/fonts/MPLUS2-Medium.ttf', import.meta.url)),
-    readFileSync(new URL('../../assets/fonts/MPLUS2-Bold.ttf', import.meta.url)),
-    readFileSync(new URL('../../assets/fonts/MPLUS2-ExtraBold.ttf', import.meta.url)),
-    readFileSync(new URL('../../assets/fonts/MPLUS2-Black.ttf', import.meta.url)),
-  ];
-}
+import { mplus2Fonts } from './fonts';
 
 // フォント読み込みとコンパイラ初期化はテスト実行中に1回だけ行う
 let compilerPromise: Promise<NodeCompiler> | null = null;
@@ -20,7 +10,7 @@ function getCompiler(): Promise<NodeCompiler> {
   if (!compilerPromise) {
     compilerPromise = Promise.resolve()
       .then(() => {
-        const fontBlobs = loadFontBlobs();
+        const fontBlobs = mplus2Fonts.map(({ url }) => readFileSync(url));
         return NodeCompiler.create({ fontArgs: [{ fontBlobs }] });
       })
       .catch((error) => {

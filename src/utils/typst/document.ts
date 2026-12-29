@@ -13,7 +13,8 @@ const TYPST_COLOR = {
   'out-of-month': 'c-o',
 } as const satisfies Record<ReturnType<typeof getCellColorType>, string>;
 
-const TYPOGRAPHY_PREAMBLE = `#set text(font: "M PLUS 2", lang: "ja")
+// 元のフォント変換時と同じ文字間隔を保つため、展開後のカーニング情報は使わない。
+const TYPOGRAPHY_PREAMBLE = `#set text(font: "M PLUS 2", lang: "ja", kerning: false)
 #let c-h = rgb("#ef4444")
 #let c-s = rgb("#1d4ed8")
 #let c-w = rgb("#000000")

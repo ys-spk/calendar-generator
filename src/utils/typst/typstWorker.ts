@@ -2,12 +2,8 @@ import rendererWasmUrl from '@myriaddreamin/typst-ts-renderer/wasm?url';
 import compilerWasmUrl from '@myriaddreamin/typst-ts-web-compiler/wasm?url';
 import { $typst, TypstSnippet } from '@myriaddreamin/typst.ts/contrib/snippet';
 import type { WebAssemblyModuleRef } from '@myriaddreamin/typst.ts/wasm';
-import mplus2BlackUrl from '../../assets/fonts/MPLUS2-Black.ttf?url';
-import mplus2BoldUrl from '../../assets/fonts/MPLUS2-Bold.ttf?url';
-import mplus2ExtraBoldUrl from '../../assets/fonts/MPLUS2-ExtraBold.ttf?url';
-import mplus2MediumUrl from '../../assets/fonts/MPLUS2-Medium.ttf?url';
-import mplus2RegularUrl from '../../assets/fonts/MPLUS2-Regular.ttf?url';
 import { buildCalendarYearGrid, buildTypstPageSources, buildTypstSource } from './document';
+import { mplus2Fonts } from './fonts';
 
 // ── メッセージプロトコル（pdf.ts と共有する型定義） ──────────────────────────
 
@@ -24,14 +20,6 @@ export type TypstWorkerResponse =
 
 // ── 初期化 ──────────────────────────────────────────────────────────────────
 
-const MPLUS2_FONT_URLS = [
-  mplus2RegularUrl,
-  mplus2MediumUrl,
-  mplus2BoldUrl,
-  mplus2ExtraBoldUrl,
-  mplus2BlackUrl,
-] as const;
-
 let initPromise: Promise<void> | null = null;
 let fontDataPromise: Promise<Uint8Array[]> | null = null;
 
@@ -43,7 +31,11 @@ function wasmModule(url: string): WebAssemblyModuleRef {
 async function loadMplus2FontData(): Promise<Uint8Array[]> {
   if (!fontDataPromise) {
     fontDataPromise = Promise.all(
-      MPLUS2_FONT_URLS.map(async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer()))
+      mplus2Fonts.map(async ({ url }) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Font request failed (${response.status}): ${url}`);
+        return new Uint8Array(await response.arrayBuffer());
+      })
     );
   }
 
