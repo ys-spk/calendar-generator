@@ -67,7 +67,13 @@ jobs:
           job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
             --jq '.jobs | map(select(.conclusion=="failure")) | first | .id')
           [[ "$job" =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" |
+          # Keep raw terminal sequences in the pipe, out of the runner output and Copilot input.
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" |
+            node -e '
+              const { stripVTControlCharacters } = require("node:util");
+              const lines = require("node:readline").createInterface({ input: process.stdin });
+              lines.on("line", line => console.log(stripVTControlCharacters(line)));
+            ' |
             tail -c 32000 > "$RUNNER_TEMP/repair/ci.log"
           test -s "$RUNNER_TEMP/repair/ci.log"
 
