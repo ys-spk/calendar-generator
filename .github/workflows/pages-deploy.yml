@@ -16,7 +16,7 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy4.outputs.page_url || steps.deploy3.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy1.outputs.page_url }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -43,8 +43,30 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: './dist'
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - name: Deploy to GitHub Pages (attempt 1/4)
+        id: deploy1
+        continue-on-error: true
         uses: actions/deploy-pages@v5
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Back off for 15 seconds
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 15
+      - name: Deploy to GitHub Pages (attempt 2/4)
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Back off for 30 seconds
+        if: steps.deploy2.outcome == 'failure'
+        run: sleep 30
+      - name: Deploy to GitHub Pages (attempt 3/4)
+        id: deploy3
+        if: steps.deploy2.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Back off for 60 seconds
+        if: steps.deploy3.outcome == 'failure'
+        run: sleep 60
+      - name: Deploy to GitHub Pages (attempt 4/4)
+        id: deploy4
+        if: steps.deploy3.outcome == 'failure'
+        uses: actions/deploy-pages@v5
