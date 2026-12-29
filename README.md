@@ -8,7 +8,7 @@ Agent Codingの練習用に作成したので無駄に凝ってます。
 ## 実装ポイント
 
 - ブラウザ依存性回避のため、WASM (typst.ts) でSVG/PDFを生成
-- Typst の WASM コンパイラは WOFF2 を直接読み込めないため、ビルド時に [@fontsource/m-plus-2](https://www.npmjs.com/package/@fontsource/m-plus-2) の英数字用と日本語用のフォントをそれぞれ TTF に展開し、コンパイラに渡しています。
+- Typst の WASM コンパイラは WOFF2 を直接読み込めないため、ビルド時に [@fontsource/m-plus-2](https://www.npmjs.com/package/@fontsource/m-plus-2) の英数字用と日本語用のフォントをそれぞれ TTF に展開し、コンパイラに渡しています。 ~~(普通はこんなことやらないほうがいいと思います)~~
 
 ## 仕様
 
