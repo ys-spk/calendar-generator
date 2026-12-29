@@ -1,10 +1,11 @@
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import opentype from 'opentype.js';
+import { decompress } from 'woff2-encoder';
 
 /**
- * opentype.js は WOFF→TTF 変換時に head テーブルの created/modified を
+ * opentype.js は WOFF2→TTF 変換時に head テーブルの created/modified を
  * new Date() で上書きするため実行ごとに出力が変わる。
  * TTF バイナリを受け取り created/modified を 0 に固定し
  * 関連チェックサムを再計算することで出力を決定的にする。
@@ -53,7 +54,7 @@ const fontsourceDir = resolve(projectRoot, 'node_modules/@fontsource/m-plus-2/fi
 const outputDir = resolve(projectRoot, 'src/assets/fonts');
 
 type FontEntry = {
-  woff: string;
+  weight: number;
   output: string;
   subfamily: string;
   postScriptName: string;
@@ -61,56 +62,70 @@ type FontEntry = {
 
 const FONT_MAP: FontEntry[] = [
   {
-    woff: 'm-plus-2-japanese-400-normal.woff',
+    weight: 400,
     output: 'MPLUS2-Regular.ttf',
     subfamily: 'Regular',
     postScriptName: 'MPLUS2-Regular',
   },
   {
-    woff: 'm-plus-2-japanese-500-normal.woff',
+    weight: 500,
     output: 'MPLUS2-Medium.ttf',
     subfamily: 'Medium',
     postScriptName: 'MPLUS2-Medium',
   },
   {
-    woff: 'm-plus-2-japanese-700-normal.woff',
+    weight: 700,
     output: 'MPLUS2-Bold.ttf',
     subfamily: 'Bold',
     postScriptName: 'MPLUS2-Bold',
   },
   {
-    woff: 'm-plus-2-japanese-800-normal.woff',
+    weight: 800,
     output: 'MPLUS2-ExtraBold.ttf',
     subfamily: 'ExtraBold',
     postScriptName: 'MPLUS2-ExtraBold',
   },
   {
-    woff: 'm-plus-2-japanese-900-normal.woff',
+    weight: 900,
     output: 'MPLUS2-Black.ttf',
     subfamily: 'Black',
     postScriptName: 'MPLUS2-Black',
   },
 ];
 
+async function loadSubset(path: string) {
+  const sfnt = await decompress(await readFile(path));
+  return opentype.parse(sfnt.slice().buffer);
+}
+
 async function convertFont(entry: FontEntry): Promise<void> {
-  const inputPath = resolve(fontsourceDir, entry.woff);
   const outputPath = resolve(outputDir, entry.output);
 
-  try {
-    await access(outputPath);
-    console.log(`Skipped ${entry.output} (already exists)`);
-    return;
-  } catch {
-    // ファイルが存在しない場合は生成を続行
+  const japanesePath = resolve(fontsourceDir, `m-plus-2-japanese-${entry.weight}-normal.woff2`);
+  const latinPath = resolve(fontsourceDir, `m-plus-2-latin-${entry.weight}-normal.woff2`);
+  const output = await stat(outputPath, { throwIfNoEntry: false });
+  if (output) {
+    const inputs = await Promise.all([
+      stat(japanesePath),
+      stat(latinPath),
+      stat(fileURLToPath(import.meta.url)),
+    ]);
+    if (inputs.every((input) => input.mtimeMs <= output.mtimeMs)) {
+      console.log(`Skipped ${entry.output} (up to date)`);
+      return;
+    }
   }
 
-  const woffBuf = await readFile(inputPath);
-  // Buffer が共有プールのスライスの場合 .buffer はプール全体を指すため、該当範囲だけを切り出す
-  const font = opentype.parse(
-    woffBuf.buffer.slice(woffBuf.byteOffset, woffBuf.byteOffset + woffBuf.byteLength)
-  );
+  // Fontsource 6 では日付の数字や英字が日本語サブセットに含まれない。
+  const font = await loadSubset(japanesePath);
+  const latin = await loadSubset(latinPath);
+  for (let i = 1; i < latin.glyphs.length; i++) {
+    const glyph = latin.glyphs.get(i);
+    glyph.unicodes = glyph.unicodes.filter((code) => !font.hasChar(String.fromCodePoint(code)));
+    if (glyph.unicodes.length > 0) font.glyphs.push(font.glyphs.length, () => glyph);
+  }
 
-  // Fontsource の woff サブセットは family 名に weight 名が混入している（例: "M PLUS 2 Thin"）
+  // Fontsource の WOFF2 サブセットは family 名に weight 名が混入している（例: "M PLUS 2 Thin"）
   // typst が font: "M PLUS 2" で検索できるよう標準的な名前に修正する
   // opentype.js >=1.3.5 で font.names がプラットフォームネスト構造に変更されたため両方に対応する
   type NameMap = Record<string, { en: string }>;
