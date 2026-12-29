@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import opentype from 'opentype.js';
@@ -53,7 +53,7 @@ const fontsourceDir = resolve(projectRoot, 'node_modules/@fontsource/m-plus-2/fi
 const outputDir = resolve(projectRoot, 'src/assets/fonts');
 
 type FontEntry = {
-  woff: string;
+  weight: number;
   output: string;
   subfamily: string;
   postScriptName: string;
@@ -61,31 +61,31 @@ type FontEntry = {
 
 const FONT_MAP: FontEntry[] = [
   {
-    woff: 'm-plus-2-japanese-400-normal.woff',
+    weight: 400,
     output: 'MPLUS2-Regular.ttf',
     subfamily: 'Regular',
     postScriptName: 'MPLUS2-Regular',
   },
   {
-    woff: 'm-plus-2-japanese-500-normal.woff',
+    weight: 500,
     output: 'MPLUS2-Medium.ttf',
     subfamily: 'Medium',
     postScriptName: 'MPLUS2-Medium',
   },
   {
-    woff: 'm-plus-2-japanese-700-normal.woff',
+    weight: 700,
     output: 'MPLUS2-Bold.ttf',
     subfamily: 'Bold',
     postScriptName: 'MPLUS2-Bold',
   },
   {
-    woff: 'm-plus-2-japanese-800-normal.woff',
+    weight: 800,
     output: 'MPLUS2-ExtraBold.ttf',
     subfamily: 'ExtraBold',
     postScriptName: 'MPLUS2-ExtraBold',
   },
   {
-    woff: 'm-plus-2-japanese-900-normal.woff',
+    weight: 900,
     output: 'MPLUS2-Black.ttf',
     subfamily: 'Black',
     postScriptName: 'MPLUS2-Black',
@@ -93,7 +93,6 @@ const FONT_MAP: FontEntry[] = [
 ];
 
 async function convertFont(entry: FontEntry): Promise<void> {
-  const inputPath = resolve(fontsourceDir, entry.woff);
   const outputPath = resolve(outputDir, entry.output);
 
   try {
@@ -104,6 +103,29 @@ async function convertFont(entry: FontEntry): Promise<void> {
     // ファイルが存在しない場合は生成を続行
   }
 
+  const availableFiles = await readdir(fontsourceDir);
+  const inputName =
+    availableFiles.find((name) =>
+      name === `m-plus-2-japanese-${entry.weight}-normal.woff`
+    ) ??
+    availableFiles.find((name) =>
+      name === `m-plus-2-japanese-${entry.weight}-normal.woff2`
+    ) ??
+    availableFiles.find((name) => {
+      return (
+        /^m-plus-2-(?:japanese|jp)-/.test(name) &&
+        name.includes(`-${entry.weight}-normal`) &&
+        /\.(?:woff2?|ttf)$/.test(name)
+      );
+    });
+
+  if (!inputName) {
+    throw new Error(
+      `Fontsource asset for weight ${entry.weight} was not found in ${fontsourceDir}`
+    );
+  }
+
+  const inputPath = resolve(fontsourceDir, inputName);
   const woffBuf = await readFile(inputPath);
   // Buffer が共有プールのスライスの場合 .buffer はプール全体を指すため、該当範囲だけを切り出す
   const font = opentype.parse(
