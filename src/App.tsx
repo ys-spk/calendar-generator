@@ -66,6 +66,10 @@ export function App() {
 
   const setPdfError = pdfError.set;
   const clearPdfError = pdfError.clear;
+  useEffect(() => {
+    clearPdfError();
+  }, [year, clearPdfError]);
+
   const handleDownloadPdf = () => {
     clearPdfError();
     setIsPdfGenerating(true);
